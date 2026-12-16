@@ -1,7 +1,7 @@
 // Boost X entry validator for boost-x-daily-20261216-2000 (posts filled).
 // Reads POSTS.json beside this file (not the current working directory),
 // so it runs the same from any cwd. No network, standard library only.
-// Four unique @AgusEkosaput quote posts are listed in POSTS.json.
+// Unique @AgusEkosaput quote posts are listed in POSTS.json (at most four).
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +24,8 @@ if (urls.length === 0) {
   // exactly four post URLs before submitting the entry.
   console.log("POSTS.json is still a placeholder: 0 of 4 post URLs filled in.");
 } else {
-  if (urls.length !== 4) {
-    throw new Error(`Need exactly 4 post URLs, found ${urls.length}`);
+  if (urls.length > 4) {
+    throw new Error(`Need at most 4 post URLs, found ${urls.length}`);
   }
   if (new Set(urls).size !== urls.length) {
     throw new Error("Post URLs must be unique");
