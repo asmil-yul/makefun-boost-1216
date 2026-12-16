@@ -1,47 +1,34 @@
-// Boost X entry validator for boost-x-daily-20261216-2000 (posts filled).
-// Reads POSTS.json beside this file (not the current working directory),
-// so it runs the same from any cwd. No network, standard library only.
-// Unique @AgusEkosaput quote posts are listed in POSTS.json (at most four).
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+// Validator for the Boost X entry (boost-x-daily-20261216-2000).
+// POSTS.json sits next to this file; resolving it from import.meta.url
+// keeps behaviour identical whatever directory node is launched from.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const raw = readFileSync(join(here, "POSTS.json"), "utf8");
-const data: unknown = JSON.parse(raw);
+const folder = dirname(fileURLToPath(import.meta.url));
+const text = readFileSync(join(folder, "POSTS.json"), "utf8");
+const parsed = JSON.parse(text) as { posts?: unknown };
 
-if (typeof data !== "object" || data === null || !("posts" in data)) {
-  throw new Error('POSTS.json must be an object like {"posts":[...]}');
+if (!Array.isArray(parsed.posts)) {
+  throw new Error("POSTS.json needs a posts array");
 }
-const posts = (data as { posts: unknown }).posts;
-if (!Array.isArray(posts) || posts.some((p) => typeof p !== "string")) {
-  throw new Error("POSTS.json posts must be an array of URL strings");
+const list = parsed.posts;
+if (list.length < 1 || list.length > 4) {
+  throw new Error(`Expected 1 to 4 posts, got ${list.length}`);
 }
+const seen = new Set<string>();
+for (const item of list) {
+  if (typeof item !== "string") throw new Error("Every post must be a string");
+  if (!/^https:\/\/x\.com\/[A-Za-z0-9_]+\/status\/\d+$/.test(item)) {
+    throw new Error(`Bad X status URL: ${item}`);
+  }
+  if (seen.has(item)) throw new Error(`Duplicate post: ${item}`);
+  seen.add(item);
+}
+console.log(`OK: ${list.length} unique post URLs validated.`);
 
-const urls = posts as string[];
-if (urls.length === 0) {
-  // Placeholder state before the four X posts exist. Fill POSTS.json with
-  // exactly four post URLs before submitting the entry.
-  console.log("POSTS.json is still a placeholder: 0 of 4 post URLs filled in.");
-} else {
-  if (urls.length > 4) {
-    throw new Error(`Need at most 4 post URLs, found ${urls.length}`);
-  }
-  if (new Set(urls).size !== urls.length) {
-    throw new Error("Post URLs must be unique");
-  }
-  for (const url of urls) {
-    if (!/^https:\/\/(x\.com|twitter\.com)\/[^/]+\/status\/\d+$/.test(url)) {
-      throw new Error(`Not a canonical X status URL: ${url}`);
-    }
-  }
-  console.log(`OK: ${urls.length} unique post URLs validated.`);
-}
-
-// When the harness provides an output directory, copy POSTS.json there
-// byte-for-byte so both runs write identical output.
-const outDir = process.env.MAKEFUN_OUTPUT_DIR;
-if (outDir) {
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "POSTS.json"), raw);
+const target = process.env.MAKEFUN_OUTPUT_DIR;
+if (target) {
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, "POSTS.json"), text);
 }
